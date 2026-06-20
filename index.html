@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium TV - Next Gen Streaming</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <style>
+        :root {
+            --primary: #8e2de2;
+            --secondary: #4a00e0;
+            --glass: rgba(255, 255, 255, 0.08);
+            --accent: #00f2fe;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            background-attachment: fixed;
+            color: #fff;
+            font-family: 'Rajdhani', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Sidebar & Elements */
+        .glass-card {
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+        }
+
+        /* Top Nav */
+        .navbar {
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding: 12px 25px;
+        }
+
+        .balance-badge {
+            background: linear-gradient(to right, #f83600, #f9d423);
+            color: #000;
+            padding: 5px 15px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        /* Video Player Section */
+        .video-box {
+            position: relative;
+            background: #000;
+            border-radius: 25px;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            border: 2px solid rgba(255,255,255,0.05);
+        }
+
+        .video-aspect { position: relative; padding-bottom: 56.25%; height: 0; }
+        .video-aspect video { position: absolute; top:0; left:0; width: 100%; height:100%; }
+
+        /* Channel List Area */
+        .channel-container {
+            height: calc(100vh - 160px);
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .channel-card {
+            background: rgba(255,255,255,0.03);
+            border-radius: 15px;
+            padding: 12px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            cursor: pointer;
+            transition: 0.4s;
+            border: 1px solid transparent;
+        }
+
+        .channel-card:hover, .channel-card.active {
+            background: rgba(142, 45, 226, 0.2);
+            border-color: var(--accent);
+            transform: scale(1.02);
+        }
+
+        .channel-card img {
+            width: 60px;
+            height: 40px;
+            object-fit: contain;
+            border-radius: 8px;
+            background: #000;
+        }
+
+        .ch-info .name { font-weight: 600; font-size: 1rem; }
+        .ch-info .tag { font-size: 0.7rem; color: #aaa; text-transform: uppercase; }
+
+        /* Wallet Modal Styles */
+        .modal-content {
+            background: #1a1a2e;
+            color: #fff;
+            border: 1px solid var(--accent);
+            border-radius: 20px;
+        }
+
+        /* Mobile & TV Optimization */
+        @media (max-width: 992px) {
+            .channel-container { height: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+            .channel-card { flex-direction: column; text-align: center; }
+            .main-row { flex-direction: column-reverse; }
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <!-- Header Section -->
+    <nav class="navbar navbar-expand-lg">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold text-white fs-3" href="#">PREMIUM <span style="color:var(--accent)">TV</span></a>
+            
+            <div class="d-flex align-items-center gap-3">
+                <div id="walletBox" class="balance-badge d-none" data-bs-toggle="modal" data-bs-target="#addMoneyModal">
+                    <i class="fas fa-wallet me-1"></i> <span id="userBalance">0</span> ৳
+                </div>
+                <div id="authArea">
+                    <button class="btn btn-primary btn-sm rounded-pill px-4" onclick="handleAuth()">LOGIN</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Player UI -->
+    <div class="container-fluid mt-4">
+        <div class="row g-4 main-row">
+            <!-- Channel List (Left Side for Desktop) -->
+            <div class="col-lg-3">
+                <div class="glass-card p-3">
+                    <h5 class="mb-3"><i class="fas fa-list me-2"></i>Channels</h5>
+                    <div class="channel-container" id="channelList">
+                        <!-- Channels will load here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Player Area (Center/Right) -->
+            <div class="col-lg-9">
+                <div class="video-box shadow-lg">
+                    <div class="video-aspect">
+                        <video id="player" controls autoplay poster="https://img.freepik.com/free-vector/abstract-dark-particles-background_23-2148424578.jpg"></video>
+                    </div>
+                </div>
+                <div class="mt-4 glass-card p-4">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h2 id="chTitle">Choose Your Stream</h2>
+                            <p id="chCat" class="text-secondary mb-0">High Definition Live Streaming</p>
+                        </div>
+                        <div class="text-end">
+                            <span id="subStatus" class="badge bg-danger rounded-pill">No Active Plan</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Wallet / Add Money Modal -->
+    <div class="modal fade" id="addMoneyModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content glass-card">
+                <div class="modal-header border-0">
+                    <h5 class="modal-title"><i class="fas fa-coins me-2 text-warning"></i>Add Money / Upgrade</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <div class="p-3 bg-dark rounded-3 mb-3">
+                        <p class="small text-muted mb-1">Bkash / Nagad / Rocket (Personal)</p>
+                        <h4 class="text-accent">017XXXXXXXX</h4>
+                    </div>
+                    <p class="small mb-4">টাকা পাঠিয়ে নিচের বক্সে Transaction ID দিন। এডমিন ভেরিফাই করে আপনার ব্যালেন্স অ্যাড করে দিবে।</p>
+                    <input type="text" id="trxID" class="form-control bg-dark text-white border-secondary mb-3" placeholder="Enter Transaction ID">
+                    <input type="number" id="amt" class="form-control bg-dark text-white border-secondary mb-3" placeholder="Amount (Minimum 100৳)">
+                    <button class="btn btn-primary w-100 py-2" onclick="requestMoney()">SEND REQUEST</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, onSnapshot, query, orderBy, doc, getDoc, setDoc, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBnUDZ3vmqZZlMJ7JmrWVGBpxnF0oqcWqY",
+            authDomain: "live-tv-gitehub.firebaseapp.com",
+            projectId: "live-tv-gitehub",
+            storageBucket: "live-tv-gitehub.firebasestorage.app",
+            messagingSenderId: "84068040911",
+            appId: "1:84068040911:web:4e6514a3e700003363f7ba"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const provider = new GoogleAuthProvider();
+
+        let userData = null;
+        let hls = null;
+
+        // Auth Handler
+        window.handleAuth = () => {
+            if(auth.currentUser) { if(confirm("Logout?")) signOut(auth); }
+            else { signInWithPopup(auth, provider); }
+        };
+
+        onAuthStateChanged(auth, async (user) => {
+            const authArea = document.getElementById('authArea');
+            const walletBox = document.getElementById('walletBox');
+            
+            if (user) {
+                const userRef = doc(db, "users", user.uid);
+                const snap = await getDoc(userRef);
+                
+                if (snap.exists()) {
+                    userData = snap.data();
+                } else {
+                    userData = { name: user.displayName, email: user.email, balance: 0, isPremium: false, expiryDate: "" };
+                    await setDoc(userRef, userData);
+                }
+
+                // Update UI
+                document.getElementById('userBalance').innerText = userData.balance || 0;
+                walletBox.classList.remove('d-none');
+                authArea.innerHTML = `<img src="${user.photoURL}" class="rounded-circle border" width="35" style="cursor:pointer" onclick="handleAuth()">`;
+                
+                // Expiry Check
+                const today = new Date().toISOString().split('T')[0];
+                const isSubActive = userData.isPremium && userData.expiryDate >= today;
+                const statusBtn = document.getElementById('subStatus');
+                if(isSubActive) {
+                    statusBtn.className = "badge bg-success rounded-pill";
+                    statusBtn.innerText = "Premium: Expire " + userData.expiryDate;
+                } else {
+                    statusBtn.className = "badge bg-danger rounded-pill";
+                    statusBtn.innerText = "No Active Subscription";
+                }
+            } else {
+                userData = null;
+                walletBox.classList.add('d-none');
+                authArea.innerHTML = `<button class="btn btn-primary btn-sm rounded-pill px-4" onclick="handleAuth()">LOGIN</button>`;
+            }
+            loadChannels();
+        });
+
+        // Add Money Request
+        window.requestMoney = async () => {
+            const trx = document.getElementById('trxID').value;
+            const amount = document.getElementById('amt').value;
+            if(!trx || !amount) return alert("Fill all fields");
+
+            await addDoc(collection(db, "requests"), {
+                uid: auth.currentUser.uid,
+                email: auth.currentUser.email,
+                trxID: trx,
+                amount: Number(amount),
+                status: "pending",
+                timestamp: serverTimestamp()
+            });
+            alert("Request Sent! Admin will verify soon.");
+            bootstrap.Modal.getInstance(document.getElementById('addMoneyModal')).hide();
+        };
+
+        // Load Channels
+        function loadChannels() {
+            onSnapshot(query(collection(db, "channels"), orderBy("createdAt", "desc")), (snap) => {
+                const container = document.getElementById('channelList');
+                let html = '';
+                snap.forEach(doc => {
+                    const ch = doc.data();
+                    html += `
+                        <div class="channel-card" onclick="playChannel('${ch.url}', '${ch.name}', ${ch.isPremium}, this)">
+                            <img src="${ch.logo}" onerror="this.src='https://placehold.co/100x60/111/fff?text=TV'">
+                            <div class="ch-info">
+                                <div class="name">${ch.name}</div>
+                                <div class="tag">${ch.isPremium ? '<i class="fas fa-crown text-warning"></i> Premium' : 'Free'}</div>
+                            </div>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            });
+        }
+
+        // Play Video
+        window.playChannel = (url, name, premium, el) => {
+            const today = new Date().toISOString().split('T')[0];
+            const isSubActive = userData && userData.isPremium && userData.expiryDate >= today;
+
+            if (premium && !isSubActive) {
+                alert("Subscription required for this channel!");
+                new bootstrap.Modal(document.getElementById('addMoneyModal')).show();
+                return;
+            }
+
+            document.querySelectorAll('.channel-card').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            document.getElementById('chTitle').innerText = name;
+            
+            const video = document.getElementById('player');
+            if (Hls.isSupported()) {
+                if (hls) hls.destroy();
+                hls = new Hls();
+                hls.loadSource(url);
+                hls.attachMedia(video);
+            } else { video.src = url; }
+        };
+
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
